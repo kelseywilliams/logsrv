@@ -148,8 +148,10 @@ This checks that `codes.json` has the right shape, and that every route or event
    ```sh
    mkdir -p secrets
    openssl rand -base64 24 | sudo tee secrets/grafana_admin_password > /dev/null   # Grafana runs as uid 472
-   sudo touch secrets/grafana_mcp_token                                              # mcp-grafana runs as uid 1000
-   sudo chown 472 secrets/grafana_admin_password && sudo chown 1000 secrets/grafana_mcp_token
+   openssl rand -hex 32 | sudo tee secrets/mcp_server_token > /dev/null             # what MCP clients must send
+   sudo touch secrets/grafana_mcp_token                                              # filled in at step 4
+   sudo chown 472 secrets/grafana_admin_password                                     # Grafana runs as uid 472
+   sudo chown 1000 secrets/grafana_mcp_token secrets/mcp_server_token                # mcp-grafana runs as uid 1000
    sudo chmod 400 secrets/*
    ```
 
@@ -164,7 +166,11 @@ This checks that `codes.json` has the right shape, and that every route or event
    1. In Grafana, create a service account with the **Viewer** role, and a token for it.
    2. Write the token into `secrets/grafana_mcp_token`.
    3. Run `docker compose restart mcp-grafana`.
-   4. Connect the MCP client to `http://mcp-grafana:8000/sse`. The client's container has to join the external network `mcp`.
+   4. Connect the MCP client to `http://mcp-grafana:8000/sse`, sending the header `Authorization: Bearer <contents of secrets/mcp_server_token>`. The client's container has to join the external network `mcp`. For Claude Code:
+
+      ```sh
+      claude mcp add --transport sse grafana http://mcp-grafana:8000/sse --header "Authorization: Bearer <token>"
+      ```
 
 To query Loki directly from the host:
 
@@ -181,7 +187,7 @@ docker compose exec vector wget -qO- 'http://loki:3100/loki/api/v1/query_range?q
   - it has no Linux capabilities and can't gain privileges
   - its API is off
   - its only network is the internal `logs` network, so the only place it can send anything is Loki
-- **An MCP client reaches only `mcp-grafana`.** It's on the internal `mcp` network and nothing else, so it can't reach Grafana or Loki directly. It never sees the token, and the Viewer role makes all access read-only.
+- **An MCP client reaches only `mcp-grafana`.** It's on the internal `mcp` network and nothing else, so it can't reach Grafana or Loki directly. It also has to send a bearer token, so a container that joins `mcp` by mistake still gets nothing. The client never sees the Grafana token, and the Viewer role makes all access read-only.
 - **No container gets a secret through an environment variable.**
 
 ## Notes

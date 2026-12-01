@@ -49,11 +49,14 @@ services:
     image: grafana/mcp-grafana
     read_only: true
     networks: [grafana-api, mcp]     # it reaches Grafana, Claude reaches it; neither reaches Loki
-    # The token is read from a secret file, so it never appears in the container's environment.
-    entrypoint: ["/bin/sh", "-c", "GRAFANA_SERVICE_ACCOUNT_TOKEN=$$(cat /run/secrets/grafana_mcp_token) exec /app/mcp-grafana --transport sse --address 0.0.0.0:8000"]
+    # Both tokens are read from secret files, so they never appear in the container's environment:
+    # the Grafana Viewer token it uses, and the bearer token every caller must send. The internal
+    # `mcp` network is the first lock; the caller token is the second.
+    entrypoint: ["/bin/sh", "-c", "GRAFANA_SERVICE_ACCOUNT_TOKEN=$$(cat /run/secrets/grafana_mcp_token) MCP_GRAFANA_SERVER_TOKEN=$$(cat /run/secrets/mcp_server_token) exec /app/mcp-grafana --transport sse --address 0.0.0.0:8000 --usage-stats=disabled"]
     environment:
       GRAFANA_URL: http://grafana:3000
-    secrets: [grafana_mcp_token]
+      GRAFANA_ORG_ID: "1"
+    secrets: [grafana_mcp_token, mcp_server_token]
 
 # None of these has a `logging.service` label, so Vector ignores their own output.
 
@@ -79,3 +82,5 @@ secrets:
   grafana_mcp_token:
     file: ./secrets/grafana_mcp_token        # gitignored; the Viewer service account's token (step L3);
                                              # must be readable by mcp-grafana's uid 1000
+  mcp_server_token:
+    file: ./secrets/mcp_server_token         # gitignored; the bearer token MCP clients send; uid 1000
