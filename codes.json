@@ -1,0 +1,990 @@
+{
+  "version": 1,
+  "ranges": [
+    {
+      "from": 100,
+      "to": 119,
+      "name": "Process and startup"
+    },
+    {
+      "from": 120,
+      "to": 129,
+      "name": "Redis"
+    },
+    {
+      "from": 130,
+      "to": 139,
+      "name": "PostgreSQL"
+    },
+    {
+      "from": 140,
+      "to": 159,
+      "name": "HTTP request handling"
+    },
+    {
+      "from": 160,
+      "to": 179,
+      "name": "api: auth"
+    },
+    {
+      "from": 180,
+      "to": 189,
+      "name": "api: chat routes"
+    },
+    {
+      "from": 190,
+      "to": 199,
+      "name": "api: resources"
+    },
+    {
+      "from": 200,
+      "to": 219,
+      "name": "chat service"
+    },
+    {
+      "from": 220,
+      "to": 239,
+      "name": "mouse"
+    },
+    {
+      "from": 240,
+      "to": 249,
+      "name": "proxy"
+    },
+    {
+      "from": 250,
+      "to": 255,
+      "name": "Reserved"
+    }
+  ],
+  "codes": {
+    "100": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat",
+        "mouse"
+      ],
+      "events": [
+        "startup"
+      ],
+      "title": "Startup failed; the process is exiting"
+    },
+    "101": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat"
+      ],
+      "events": [
+        "startup"
+      ],
+      "title": "A required secret or config file is missing"
+    },
+    "102": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat",
+        "home",
+        "mouse"
+      ],
+      "events": [
+        "process"
+      ],
+      "title": "Uncaught exception"
+    },
+    "103": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat",
+        "home",
+        "mouse"
+      ],
+      "events": [
+        "process"
+      ],
+      "title": "Unhandled promise rejection"
+    },
+    "104": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api"
+      ],
+      "events": [
+        "shutdown"
+      ],
+      "title": "The HTTP server did not close cleanly during shutdown"
+    },
+    "105": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat"
+      ],
+      "events": [
+        "shutdown"
+      ],
+      "title": "A dependency or worker failed to close during shutdown"
+    },
+    "106": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat",
+        "home",
+        "mouse"
+      ],
+      "events": [
+        "startup"
+      ],
+      "title": "The HTTP server could not listen on its port"
+    },
+    "120": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat",
+        "mouse"
+      ],
+      "events": [
+        "redis.connection"
+      ],
+      "title": "Redis connection error"
+    },
+    "121": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat"
+      ],
+      "events": [
+        "redis.connection"
+      ],
+      "title": "Redis connection lost; reconnecting"
+    },
+    "122": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat"
+      ],
+      "events": [
+        "redis.connection"
+      ],
+      "title": "Redis connection ended unexpectedly"
+    },
+    "123": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "api",
+        "chat"
+      ],
+      "events": [
+        "redis.quit"
+      ],
+      "title": "Redis QUIT timed out; forcing disconnect"
+    },
+    "124": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api"
+      ],
+      "events": [
+        "redis.quit"
+      ],
+      "title": "Forced Redis disconnect failed"
+    },
+    "125": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "mouse"
+      ],
+      "events": [
+        "redis.subscribe"
+      ],
+      "title": "Redis SUBSCRIBE failed"
+    },
+    "130": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api"
+      ],
+      "events": [
+        "postgres.connection"
+      ],
+      "title": "PostgreSQL connection failed at startup"
+    },
+    "131": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "api"
+      ],
+      "events": [
+        "postgres.pool"
+      ],
+      "title": "An idle PostgreSQL connection failed"
+    },
+    "140": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api",
+        "chat",
+        "home"
+      ],
+      "status": [
+        403
+      ],
+      "title": "Request origin is not allowed by CORS"
+    },
+    "141": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api",
+        "chat",
+        "home"
+      ],
+      "status": [
+        400
+      ],
+      "title": "Request body is not valid JSON"
+    },
+    "142": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api",
+        "chat",
+        "home"
+      ],
+      "status": [
+        413
+      ],
+      "title": "Request body is too large"
+    },
+    "143": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api",
+        "chat",
+        "home",
+        "mouse"
+      ],
+      "status": [
+        500
+      ],
+      "title": "Unhandled error in a request handler"
+    },
+    "144": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        503
+      ],
+      "routes": [
+        "/readyz"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "title": "Readiness check failed: Redis or PostgreSQL is unavailable"
+    },
+    "160": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        401
+      ],
+      "routes": [
+        "/auth/login"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Login failed: no account matches that username or email"
+    },
+    "161": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        401
+      ],
+      "routes": [
+        "/auth/login"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Login failed: wrong password"
+    },
+    "162": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/login"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Login failed: server error"
+    },
+    "163": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/register"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Registration failed: server error"
+    },
+    "164": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        401
+      ],
+      "routes": [
+        "/auth/register"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Registration code is invalid or expired"
+    },
+    "165": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/register"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Registration code check failed: server error"
+    },
+    "166": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/send-code"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not send the registration code"
+    },
+    "167": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        401
+      ],
+      "routes": [
+        "/auth/forgot"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Recovery code is invalid or expired"
+    },
+    "168": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/forgot"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Recovery code check failed: server error"
+    },
+    "169": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/send-recovery"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not send the recovery code"
+    },
+    "170": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/forgot"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Password reset failed: server error"
+    },
+    "171": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/logout"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Logout failed: server error"
+    },
+    "172": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/auth/delete"
+      ],
+      "methods": [
+        "DELETE"
+      ],
+      "title": "Account deletion failed: server error"
+    },
+    "173": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "title": "Session check failed: server error"
+    },
+    "174": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        401
+      ],
+      "title": "Session token rejected: bad signature or malformed"
+    },
+    "175": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        401
+      ],
+      "title": "A revoked session token was used after logout"
+    },
+    "176": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        401
+      ],
+      "title": "Admin-only route requested by a non-admin"
+    },
+    "180": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/chat/new"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not save the chat message"
+    },
+    "181": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/chat/read"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not load chat messages"
+    },
+    "182": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/chat/delete"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not delete the chat message"
+    },
+    "190": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/resource/projects"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not add the project"
+    },
+    "191": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/resource/projects"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "title": "Could not load projects"
+    },
+    "192": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/resource/blog_list"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "title": "Could not load the blog list"
+    },
+    "193": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/resource/blog"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not publish the blog post"
+    },
+    "194": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/resource/about"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "title": "Could not load the About content"
+    },
+    "195": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/resource/about"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not update the About content"
+    },
+    "196": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "api"
+      ],
+      "status": [
+        500
+      ],
+      "routes": [
+        "/resource/contact"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "title": "Could not save the contact message"
+    },
+    "200": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "socket.connect"
+      ],
+      "title": "Socket connection refused: no session cookie"
+    },
+    "201": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "socket.connect"
+      ],
+      "title": "Socket connection refused: the API rejected the session"
+    },
+    "202": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "socket.connect"
+      ],
+      "title": "Socket connection refused: the API could not be reached"
+    },
+    "203": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "socket.send"
+      ],
+      "title": "Message rejected: the socket has no session cookie"
+    },
+    "204": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "socket.send"
+      ],
+      "title": "Message rejected: the socket has no signed-in user"
+    },
+    "205": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "socket.send"
+      ],
+      "title": "Could not queue the message"
+    },
+    "206": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "job.insertMessage"
+      ],
+      "title": "Saving a message failed; it will be retried"
+    },
+    "207": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "job.insertMessage"
+      ],
+      "title": "Saving a message failed permanently"
+    },
+    "208": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "chat",
+        "mouse"
+      ],
+      "events": [
+        "socket.connect",
+        "socket.disconnect",
+        "socket.joinRoom",
+        "socket.leaveRoom",
+        "socket.activeRooms",
+        "socket.sendData",
+        "socket.name"
+      ],
+      "title": "A socket event handler failed"
+    },
+    "209": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "chat"
+      ],
+      "events": [
+        "queue"
+      ],
+      "title": "The message queue or worker reported an error"
+    },
+    "220": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "mouse"
+      ],
+      "events": [
+        "socket.sendData"
+      ],
+      "title": "Position update ignored: not valid JSON"
+    },
+    "221": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "mouse"
+      ],
+      "events": [
+        "socket.sendData"
+      ],
+      "title": "Position update ignored: x, y, or ttl is not a number"
+    },
+    "222": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "mouse"
+      ],
+      "events": [
+        "presence.push",
+        "presence.remove"
+      ],
+      "title": "Presence update ignored: connection id is missing"
+    },
+    "223": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "mouse"
+      ],
+      "events": [
+        "presence.remove"
+      ],
+      "title": "Tried to remove a connection that is not tracked"
+    },
+    "224": {
+      "level": "warn",
+      "type": "srv",
+      "services": [
+        "mouse"
+      ],
+      "events": [
+        "presence.push"
+      ],
+      "title": "New connection refused: the server is at MAX_CONN"
+    },
+    "225": {
+      "level": "error",
+      "type": "srv",
+      "services": [
+        "mouse"
+      ],
+      "events": [
+        "presence.sweep"
+      ],
+      "title": "More connections are tracked than MAX_CONN allows"
+    },
+    "240": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "proxy"
+      ],
+      "status": [
+        429
+      ],
+      "title": "Request rejected by the rate limit"
+    },
+    "241": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "proxy"
+      ],
+      "status": [
+        429
+      ],
+      "title": "Request rejected: too many open connections from this address"
+    },
+    "242": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "proxy"
+      ],
+      "status": [
+        502
+      ],
+      "title": "Upstream service unreachable"
+    },
+    "243": {
+      "level": "error",
+      "type": "http",
+      "services": [
+        "proxy"
+      ],
+      "status": [
+        504
+      ],
+      "title": "Upstream service timed out"
+    },
+    "244": {
+      "level": "warn",
+      "type": "http",
+      "services": [
+        "proxy"
+      ],
+      "status": [
+        500,
+        503
+      ],
+      "title": "Upstream service returned a server error"
+    }
+  }
+}

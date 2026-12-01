@@ -1,0 +1,81 @@
+# The logging service: Vector reads Docker's container logs, Loki stores the records, Grafana shows them,
+# and mcp-grafana lets Claude query them read-only. See README.md.
+name: logsrv
+
+x-locked-down: &locked-down          # shared by every service
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  vector:                            # reads /etc/vector/vector.yaml by default
+    <<: *locked-down
+    image: timberio/vector:latest-alpine
+    read_only: true
+    networks: [logs]                 # can reach Loki and nothing else
+    volumes:
+      - ./vector:/etc/vector:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro   # Docker's container logs
+      - vector-data:/var/lib/vector  # checkpoints and the disk buffer
+
+  loki:
+    <<: *locked-down
+    image: grafana/loki
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [logs]                 # no published port
+    volumes:
+      - ./loki:/etc/loki:ro
+      - loki-data:/loki
+
+  grafana:
+    <<: *locked-down
+    image: grafana/grafana
+    ports: ["127.0.0.1:3000:3000"]   # SSH tunnel only. Published ports skip ufw: never 0.0.0.0
+    networks: [logs, ui, grafana-api]
+    environment:                     # sign-up and anonymous access are already off by default
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    secrets: [grafana_admin_password]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+
+  mcp-grafana:                       # Claude's only way in: Grafana's MCP server, with a Viewer token
+    <<: *locked-down
+    image: grafana/mcp-grafana
+    read_only: true
+    networks: [grafana-api, mcp]     # it reaches Grafana, Claude reaches it; neither reaches Loki
+    # The token is read from a secret file, so it never appears in the container's environment.
+    entrypoint: ["/bin/sh", "-c", "GRAFANA_SERVICE_ACCOUNT_TOKEN=$$(cat /run/secrets/grafana_mcp_token) exec /app/mcp-grafana --transport sse --address 0.0.0.0:8000"]
+    environment:
+      GRAFANA_URL: http://grafana:3000
+    secrets: [grafana_mcp_token]
+
+# None of these has a `logging.service` label, so Vector ignores their own output.
+
+networks:
+  logs:                              # vector, loki, grafana
+    internal: true                   # no internet, and no route to the site's network
+  ui: {}                             # grafana only: an ordinary bridge, because Docker can't publish
+                                     # a port from an internal network
+  grafana-api:                       # grafana, mcp-grafana
+    internal: true
+  mcp:                               # mcp-grafana, and Claude's container (claude-box joins it)
+    name: mcp                        # fixed name, so claude-box's compose file can join it
+    internal: true
+
+volumes:
+  vector-data:
+  loki-data:
+  grafana-data:
+
+secrets:
+  grafana_admin_password:
+    file: ./secrets/grafana_admin_password   # gitignored; must be readable by Grafana's uid 472
+  grafana_mcp_token:
+    file: ./secrets/grafana_mcp_token        # gitignored; the Viewer service account's token (step L3);
+                                             # must be readable by mcp-grafana's uid 1000

@@ -1,0 +1,59 @@
+# Vector's pipeline: read Docker's container logs, check every stdout line, send valid records and
+# quarantine notes to Loki. Check it with `vector validate` and `vector test` (see ../README.md).
+
+data_dir: /var/lib/vector               # checkpoints and the disk buffer: the vector-data volume
+api:
+  enabled: false                        # already the default; written out so nobody turns it on by accident
+
+enrichment_tables:
+  allowed:                              # each service's allowed routes and events (the security boundary)
+    type: file
+    file:
+      path: /etc/vector/allowed.csv
+      encoding: { type: csv }
+    schema:
+      service: string
+      field: string
+      value: string
+
+sources:
+  docker:
+    type: file
+    include: ["/var/lib/docker/containers/*/*-json.log"]   # only the log files in that folder
+    read_from: end                      # first start only: skip old history; later files are read from the start
+    max_line_bytes: 65536               # a longer line is dropped (Vector logs it), never passed on
+
+transforms:
+  unwrap:                               # Docker's line format -> {service, container, time, line}
+    type: remap
+    inputs: [docker]
+    file: /etc/vector/unwrap.vrl
+    drop_on_abort: true                 # `abort` means "drop this line on purpose" (stderr, unlabelled containers)
+    drop_on_error: true                 # backstop only: the VRL uses no `!`, so it can't fail at runtime
+
+  validate:                             # schema v1 -> a valid record or a quarantine note
+    type: remap
+    inputs: [unwrap]
+    file: /etc/vector/validate.vrl
+    drop_on_abort: true                 # successful health checks
+    drop_on_error: true
+
+sinks:
+  loki:
+    type: loki
+    inputs: [validate]
+    endpoint: http://loki:3100
+    labels:                             # at most 5 services x 3 types x 4 levels = 60 streams
+      service: "{{ _meta.service }}"
+      type: "{{ _meta.type }}"          # http, srv, or quarantine
+      level: "{{ _meta.level }}"
+    encoding:
+      codec: json
+      except_fields: [_meta]            # the helper object never reaches Loki
+    out_of_order_action: accept         # several replicas can log at the same moment
+    buffer:
+      type: disk
+      max_size: 268435488               # 256 MiB, Vector's minimum: days of this site's records while Loki is down
+      when_full: block
+    acknowledgements:
+      enabled: true                     # a checkpoint moves only once the line is in the buffer

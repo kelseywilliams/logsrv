@@ -1,0 +1,15 @@
+{
+  "name": "logsrv",
+  "version": "1.0.0",
+  "description": "The site's logging service: Vector reads Docker's container logs, Loki stores schema-valid records, Grafana shows them",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "codes-table": "node scripts/codes-table.js"
+  },
+  "author": "Kelsey Williams",
+  "license": "ISC"
+}

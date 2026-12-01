@@ -1,0 +1,607 @@
+# vector test cases for unwrap.vrl and validate.vrl. Run them as shown in ../README.md.
+# Inputs use YAML double-quoted strings, which follow JSON's escaping rules.
+tests:
+  - name: "a plain http record passes and is rebuilt"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"latency_ms\":12,\"status\":200,\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"http\" && ._meta.level == \"info\" && .route == \"/auth/login\" && .status == 200 && .timestamp == t'2026-11-26T18:29:21.123Z'"
+  - name: "http warn and error records with a code pass"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"warn\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":401,\"latency_ms\":12,\"error_code\":161}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: ".error_code == 161 && ._meta.level == \"warn\""
+  - name: "an srv record passes"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"srv\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"event\":\"redis.ready\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"srv\" && .event == \"redis.ready\" && !exists(.latency_ms)"
+  - name: "an srv warn record with a code passes"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"warn\",\"service\":\"api\",\"type\":\"srv\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"event\":\"redis.connection\",\"error_code\":121}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: ".error_code == 121"
+  - name: "an srv record may carry latency_ms"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "chat"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"chat\",\"type\":\"srv\",\"event\":\"job.insertMessage\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"latency_ms\":40}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.service == \"chat\" && .latency_ms == 40"
+  - name: "a duplicate key cannot smuggle text into Loki"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"password=hunter2\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: ".route == \"/auth/login\" && !contains(encode_json(.), \"hunter2\")"
+  - name: "a failing readiness check is kept"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"warn\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"GET\",\"route\":\"/readyz\",\"status\":503,\"latency_ms\":12,\"error_code\":144}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: ".route == \"/readyz\" && .status == 503"
+  - name: "a message field is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12,\"message\":\"Created user kelsey\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"unexpected-key\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an error object is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"error\",\"service\":\"api\",\"type\":\"srv\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"event\":\"redis.connection\",\"error_code\":120,\"error\":{\"stack\":\"x\"}}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"unexpected-key\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an event not in allowed.csv is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"srv\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"event\":\"Redis connected\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:event\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a raw URL is not a route"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login?email=a@b.co\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:route\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "another service's route is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"http:redirect\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:route\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an odd key name never reaches the note"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12,\"Password: hunter2\":1}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: ".reason == \"unexpected-key\" && !contains(encode_json(.), \"hunter2\")"
+  - name: "error_code is required on error"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"error\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":500,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"missing-key:error_code\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "error_code is refused on info"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12,\"error_code\":162}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"error-code-on-info\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "error_code is refused on debug"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"debug\",\"service\":\"api\",\"type\":\"srv\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"event\":\"redis.ready\",\"error_code\":121}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"error-code-on-info\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "error_code above 255 is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"error\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":500,\"latency_ms\":12,\"error_code\":256}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:error_code\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "error_code as a string is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"error\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":500,\"latency_ms\":12,\"error_code\":\"160\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:error_code\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a timestamp without ms is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26 18:29:21\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:timestamp\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an impossible date is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-02-30T00:00:00.000Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:timestamp\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an unknown level is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"fatal\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:level\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a malformed log_id is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"not-an-id\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:log_id\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an uppercase log_id is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3F2A9C1D0B7E-9F2C41D07A3B4E8C\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:log_id\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a log_id without the dash is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:log_id\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an unknown method is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"PROPFIND\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:method\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a status as a string is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":\"200\",\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:status\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a fractional latency is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":1.5}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:latency_ms\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a negative latency is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":-1}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:latency_ms\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an unknown type is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"socket\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"event\":\"redis.ready\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:type\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a record can't claim another service"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"chat\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"service-mismatch\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "the service must be a string"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":5,\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"bad-value:service\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a record can't claim another container"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"aaaaaaaaaaaa-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"log-id-mismatch\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "plain text is not a record"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "not a record"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"not-json\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a JSON array is not a record"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "[1,2]"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"not-object\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a JSON string is not a record"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "\"hello\""
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"not-object\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a missing base key is named"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"missing-key:level\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a missing http key is named"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"status\":200,\"latency_ms\":12}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"missing-key:route\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a missing log_id is named"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"srv\",\"event\":\"redis.ready\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"missing-key:log_id\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "an old request_id is rejected"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"POST\",\"route\":\"/auth/login\",\"status\":200,\"latency_ms\":12,\"request_id\":\"0123456789abcdef0123456789abcdef\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.type == \"quarantine\" && .reason == \"unexpected-key\" && .container == \"3f2a9c1d0b7e\" && !exists(.line)"
+  - name: "a successful health check is dropped"
+    inputs:
+      - insert_at: validate
+        type: log
+        log_fields:
+          service: "api"
+          container: "3f2a9c1d0b7e"
+          time: "2026-11-26T18:29:21.124567890Z"
+          line: "{\"timestamp\":\"2026-11-26T18:29:21.123Z\",\"level\":\"info\",\"service\":\"api\",\"type\":\"http\",\"log_id\":\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\",\"method\":\"GET\",\"route\":\"/healthz\",\"status\":200,\"latency_ms\":12}"
+    no_outputs_from: [validate]
+  - name: "a Docker stdout line from a labelled container reaches Loki as a record"
+    inputs:
+      - insert_at: unwrap
+        type: log
+        log_fields:
+          file: "/var/lib/docker/containers/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-json.log"
+          message: "{\"log\":\"{\\\"timestamp\\\":\\\"2026-11-26T18:29:21.123Z\\\",\\\"level\\\":\\\"info\\\",\\\"service\\\":\\\"api\\\",\\\"type\\\":\\\"http\\\",\\\"log_id\\\":\\\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\\\",\\\"method\\\":\\\"POST\\\",\\\"route\\\":\\\"/auth/login\\\",\\\"status\\\":200,\\\"latency_ms\\\":12}\\n\",\"stream\":\"stdout\",\"attrs\":{\"logging.service\":\"api\"},\"time\":\"2026-11-26T18:29:21.124567890Z\"}"
+    outputs:
+      - extract_from: validate
+        conditions:
+          - type: vrl
+            source: "._meta.service == \"api\" && ._meta.type == \"http\" && .log_id == \"3f2a9c1d0b7e-9f2c41d07a3b4e8c\""
+  - name: "unwrap takes the service from the Docker label and the container from the path"
+    inputs:
+      - insert_at: unwrap
+        type: log
+        log_fields:
+          file: "/var/lib/docker/containers/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-json.log"
+          message: "{\"log\":\"anything\\n\",\"stream\":\"stdout\",\"attrs\":{\"logging.service\":\"api\"},\"time\":\"2026-11-26T18:29:21.124567890Z\"}"
+    outputs:
+      - extract_from: unwrap
+        conditions:
+          - type: vrl
+            source: ".service == \"api\" && .container == \"3f2a9c1d0b7e\" && .line == \"anything\" && .time == \"2026-11-26T18:29:21.124567890Z\""
+  - name: "human text on stderr never leaves Docker"
+    inputs:
+      - insert_at: unwrap
+        type: log
+        log_fields:
+          file: "/var/lib/docker/containers/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-json.log"
+          message: "{\"log\":\"Error: no account for kelsey@example.com\\n\",\"stream\":\"stderr\",\"attrs\":{\"logging.service\":\"api\"},\"time\":\"2026-11-26T18:29:21.124567890Z\"}"
+    no_outputs_from: [unwrap]
+  - name: "a container without the label is ignored"
+    inputs:
+      - insert_at: unwrap
+        type: log
+        log_fields:
+          file: "/var/lib/docker/containers/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-json.log"
+          message: "{\"log\":\"{\\\"timestamp\\\":\\\"2026-11-26T18:29:21.123Z\\\",\\\"level\\\":\\\"info\\\",\\\"service\\\":\\\"api\\\",\\\"type\\\":\\\"http\\\",\\\"log_id\\\":\\\"3f2a9c1d0b7e-9f2c41d07a3b4e8c\\\",\\\"method\\\":\\\"POST\\\",\\\"route\\\":\\\"/auth/login\\\",\\\"status\\\":200,\\\"latency_ms\\\":12}\\n\",\"stream\":\"stdout\",\"time\":\"2026-11-26T18:29:21.124567890Z\"}"
+    no_outputs_from: [unwrap]
+  - name: "a line that isn't Docker's format is ignored"
+    inputs:
+      - insert_at: unwrap
+        type: log
+        log_fields:
+          file: "/var/lib/docker/containers/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/3f2a9c1d0b7eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-json.log"
+          message: "garbage"
+    no_outputs_from: [unwrap]

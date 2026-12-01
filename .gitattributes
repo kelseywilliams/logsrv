@@ -1,0 +1,3 @@
+*.vrl text eol=lf
+*.yaml text eol=lf
+*.csv text eol=lf

@@ -1,0 +1,27 @@
+# unwrap.vrl: turn one line of Docker's json-file log into {service, container, time, line}.
+# This is the only Docker-specific step; in k8s it is replaced and validate.vrl stays the same.
+#
+# Docker writes:  {"log":"<what the app printed>\n","stream":"stdout","attrs":{"logging.service":"api"},"time":"..."}
+# `attrs` comes from the container's label and is added by the Docker daemon, so the app can't forge it.
+#
+# Rules for this file: no `!` (so it can't fail at runtime); `abort` means "drop this line on purpose".
+
+d, err = parse_json(string(.message) ?? "")
+if err != null || !is_object(d) { abort }        # not a Docker log line
+
+if d.stream != "stdout" { abort }                # stderr is human text: it stays in docker logs only
+
+service = string(d.attrs."logging.service") ?? ""
+if service == "" { abort }                       # a container that isn't part of the site
+
+# The container's ID is in the file's path: /var/lib/docker/containers/<64 hex>/<64 hex>-json.log
+m = parse_regex(string(.file) ?? "", r'/containers/(?P<id>[0-9a-f]{64})/') ?? {}
+id = string(m.id) ?? ""
+container = if id == "" { "" } else { slice(id, 0, 12) ?? "" }   # the short ID, as in `docker ps`
+
+. = {
+    "service": service,
+    "container": container,
+    "time": string(d.time) ?? "",
+    "line": replace(string(d.log) ?? "", r'\n$', ""),
+}

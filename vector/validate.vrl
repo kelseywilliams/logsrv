@@ -1,0 +1,155 @@
+# validate.vrl: schema v1. Input: {service, container, time, line} from unwrap.vrl.
+#
+# Output is one of:
+#   a valid record, rebuilt from its checked fields only               (_meta.type = "http" or "srv")
+#   a quarantine note {reason, container}, never the line itself       (_meta.type = "quarantine")
+#   nothing: successful health checks are dropped (`abort`)
+#
+# Security boundary: a record passes only if it has exactly the right keys, and every string in it is
+# either from a fixed list (here, or allowed.csv) or in a fixed format. So no free text reaches Loki.
+# A quarantine note holds only fixed strings, too: a reason from the list below and the container ID.
+#
+# Rules for this file: no `!` (so it can't fail at runtime); `abort` means "drop this line on purpose".
+#
+# Reasons, checked in this order:
+#   not-json, not-object, missing-key:<base key>, bad-value:<field>, service-mismatch, log-id-mismatch,
+#   error-code-on-info, unexpected-key, missing-key:<key for this type>
+
+service = string(.service) ?? ""
+container = string(.container) ?? ""
+docker_time = string(.time) ?? ""
+line = string(.line) ?? ""
+
+levels = ["error", "warn", "info", "debug"]
+types = ["http", "srv"]
+methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+base_keys = ["timestamp", "level", "service", "type", "log_id"]
+ts_format = "%Y-%m-%dT%H:%M:%S%.3fZ"
+
+reason = null
+rec = {}
+
+# 1. It must be a JSON object. (A duplicate key keeps its last value; the record is rebuilt below anyway.)
+parsed, err = parse_json(line)
+if err != null {
+    reason = "not-json"
+} else if !is_object(parsed) {
+    reason = "not-object"
+} else {
+    rec = object(parsed) ?? {}
+}
+present = keys(rec)
+
+# 2. The base keys must be there.
+for_each(base_keys) -> |_i, k| {
+    if reason == null && !includes(present, k) { reason = "missing-key:" + k }
+}
+
+# 3. The base fields must have fixed values or fixed formats.
+ts_text = string(rec.timestamp) ?? ""
+level = string(rec.level) ?? ""
+rtype = string(rec.type) ?? ""
+log_id = string(rec.log_id) ?? ""
+
+if reason == null {
+    ts, ts_err = parse_timestamp(ts_text, format: ts_format)
+    real_time = ts_err == null && (format_timestamp(ts, format: ts_format) ?? "") == ts_text   # rejects Feb 30
+    if !match(ts_text, r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$') || !real_time {
+        reason = "bad-value:timestamp"
+    } else if !includes(levels, level) {
+        reason = "bad-value:level"
+    } else if !is_string(rec.service) {
+        reason = "bad-value:service"
+    } else if rec.service != service {
+        reason = "service-mismatch"                      # it must match the container's Docker label
+    } else if !includes(types, rtype) {
+        reason = "bad-value:type"
+    } else if !match(log_id, r'^[0-9a-f]{12}-[0-9a-f]{16}$') {
+        reason = "bad-value:log_id"
+    } else if !starts_with(log_id, container + "-") {
+        reason = "log-id-mismatch"                       # it must start with this container's real ID
+    }
+}
+
+# 4. Exactly the right keys for this type and level.
+needs_code = level == "warn" || level == "error"
+required = if rtype == "http" { ["method", "route", "status", "latency_ms"] } else { ["event"] }
+optional = if rtype == "http" { [] } else { ["latency_ms"] }
+if needs_code { required = push(required, "error_code") }
+allowed_keys = flatten([base_keys, required, optional])
+
+if reason == null {
+    for_each(present) -> |_i, k| {
+        if reason == null && !includes(allowed_keys, k) {
+            # The key's name is never echoed: it came from the line, so it could be anything.
+            reason = if k == "error_code" { "error-code-on-info" } else { "unexpected-key" }
+        }
+    }
+}
+if reason == null {
+    for_each(required) -> |_i, k| {
+        if reason == null && !includes(present, k) { reason = "missing-key:" + (string(k) ?? "") }
+    }
+}
+
+# 5. The fields for this type. Routes and events must be listed for this service in allowed.csv.
+if reason == null && rtype == "http" {
+    route = string(rec.route) ?? ""
+    _route_row, route_err = get_enrichment_table_record("allowed", { "service": service, "field": "route", "value": route })
+    status = int(rec.status) ?? -1
+    latency = int(rec.latency_ms) ?? -1
+    if !includes(methods, rec.method) {
+        reason = "bad-value:method"
+    } else if !is_string(rec.route) || route_err != null {
+        reason = "bad-value:route"
+    } else if !is_integer(rec.status) || status < 100 || status > 599 {
+        reason = "bad-value:status"
+    } else if !is_integer(rec.latency_ms) || latency < 0 {
+        reason = "bad-value:latency_ms"
+    }
+}
+if reason == null && rtype == "srv" {
+    event = string(rec.event) ?? ""
+    _event_row, event_err = get_enrichment_table_record("allowed", { "service": service, "field": "event", "value": event })
+    latency = int(rec.latency_ms) ?? -1
+    if !is_string(rec.event) || event_err != null {
+        reason = "bad-value:event"
+    } else if includes(present, "latency_ms") && (!is_integer(rec.latency_ms) || latency < 0) {
+        reason = "bad-value:latency_ms"
+    }
+}
+
+# 6. error_code: a whole number from 100 to 255. A number can't carry text, so what it means is
+#    left to codes.json (the services read their level and status from it).
+if reason == null && needs_code {
+    code = int(rec.error_code) ?? -1
+    if !is_integer(rec.error_code) || code < 100 || code > 255 { reason = "bad-value:error_code" }
+}
+
+# 7. Successful health checks are dropped: they're noise.
+if reason == null && rtype == "http" && includes(["/healthz", "/readyz"], rec.route) && (int(rec.status) ?? 500) < 400 {
+    abort
+}
+
+# 8. Build the output.
+if reason == null {
+    out = { "level": level, "service": service, "type": rtype, "log_id": log_id }
+    if rtype == "http" {
+        out.method = rec.method
+        out.route = rec.route
+        out.status = rec.status
+        out.latency_ms = rec.latency_ms
+    } else {
+        out.event = rec.event
+        if includes(present, "latency_ms") { out.latency_ms = rec.latency_ms }
+    }
+    if needs_code { out.error_code = rec.error_code }
+    . = out
+    # Loki stores this as the entry's time and leaves the field out of the stored line.
+    .timestamp = parse_timestamp(ts_text, format: ts_format) ?? now()
+    ._meta = { "service": service, "type": rtype, "level": level }
+} else {
+    . = { "reason": reason, "container": container }
+    .timestamp = parse_timestamp(docker_time, format: "%+") ?? now()
+    ._meta = { "service": service, "type": "quarantine", "level": "warn" }
+}
