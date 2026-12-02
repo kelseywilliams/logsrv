@@ -52,7 +52,9 @@ services:
     # Both tokens are read from secret files, so they never appear in the container's environment:
     # the Grafana Viewer token it uses, and the bearer token every caller must send. The internal
     # `mcp` network is the first lock; the caller token is the second.
-    entrypoint: ["/bin/sh", "-c", "GRAFANA_SERVICE_ACCOUNT_TOKEN=$$(cat /run/secrets/grafana_mcp_token) MCP_GRAFANA_SERVER_TOKEN=$$(cat /run/secrets/mcp_server_token) exec /app/mcp-grafana --transport sse --address 0.0.0.0:8000 --usage-stats=disabled"]
+    # --allowed-hosts: it rejects (403, unlogged) any Host header but localhost by default, as
+    # DNS-rebinding protection. Clients reach it as mcp-grafana:8000, so allow exactly that. Never `*`.
+    entrypoint: ["/bin/sh", "-c", "GRAFANA_SERVICE_ACCOUNT_TOKEN=$$(cat /run/secrets/grafana_mcp_token) MCP_GRAFANA_SERVER_TOKEN=$$(cat /run/secrets/mcp_server_token) exec /app/mcp-grafana --transport sse --address 0.0.0.0:8000 --allowed-hosts mcp-grafana:8000 --usage-stats=disabled"]
     environment:
       GRAFANA_URL: http://grafana:3000
       GRAFANA_ORG_ID: "1"

@@ -194,4 +194,5 @@ docker compose exec vector wget -qO- 'http://loki:3100/loki/api/v1/query_range?q
 
 - **Vector logs `ignoring file too small to fingerprint`** for a container whose log is still empty. The warning stops once that container writes its first line.
 - **Loki adds `service_name` and `detected_level`** to each stream by itself. They're harmless.
+- **mcp-grafana returns 403 without logging anything** when a request's Host header isn't on its allowed list. This is its DNS-rebinding protection, and it runs before the token check. Clients reach it as `mcp-grafana:8000`, so that exact value is in `--allowed-hosts`. Never use `*`.
 - **Images use their latest tags.** After pulling a newer image, run the checks again.
