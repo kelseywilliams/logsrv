@@ -166,10 +166,10 @@ This checks that `codes.json` has the right shape, and that every route or event
    1. In Grafana, create a service account with the **Viewer** role, and a token for it.
    2. Write the token into `secrets/grafana_mcp_token`.
    3. Run `docker compose restart mcp-grafana`.
-   4. Connect the MCP client to `http://mcp-grafana:8000/sse`, sending the header `Authorization: Bearer <contents of secrets/mcp_server_token>`. The client's container has to join the external network `mcp`. For Claude Code:
+   4. Connect the MCP client to `http://mcp-grafana:8000/mcp`, sending the header `Authorization: Bearer <contents of secrets/mcp_server_token>`. The client's container has to join the external network `mcp`. For Claude Code:
 
       ```sh
-      claude mcp add --transport sse grafana http://mcp-grafana:8000/sse --header "Authorization: Bearer <token>"
+      claude mcp add --transport http grafana http://mcp-grafana:8000/mcp --header "Authorization: Bearer <token>"
       ```
 
 To query Loki directly from the host:
@@ -195,4 +195,5 @@ docker compose exec vector wget -qO- 'http://loki:3100/loki/api/v1/query_range?q
 - **Vector logs `ignoring file too small to fingerprint`** for a container whose log is still empty. The warning stops once that container writes its first line.
 - **Loki adds `service_name` and `detected_level`** to each stream by itself. They're harmless.
 - **mcp-grafana returns 403 without logging anything** when a request's Host header isn't on its allowed list. This is its DNS-rebinding protection, and it runs before the token check. Clients reach it as `mcp-grafana:8000`, so that exact value is in `--allowed-hosts`. Never use `*`.
+- **mcp-grafana uses streamable HTTP (`/mcp`), not SSE.** Over SSE, an idle stream drops and the client resends tool calls without a new handshake, so every call fails with `method "tools/call" is invalid during session initialization`.
 - **Images use their latest tags.** After pulling a newer image, run the checks again.
